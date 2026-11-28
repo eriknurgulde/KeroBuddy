@@ -41,6 +41,8 @@ An **info card** on top (slides to the next card every few seconds) and Kero's l
 
 **Controls:** click = hop (and dismiss an alert) · double click = next card · hold = pet it ♥ · **right click = start / stop the focus timer**
 
+**Window:** there's no title bar, just Kero's little screen. **Drag** it to move it. Hover over it to show a **×** close button (top right) and **corner handles** to drag for resizing. Scrolling over it (or `+` / `-`) also resizes, `Esc` closes, `Home` puts it back in the corner. It remembers where you put it.
+
 ## Run it
 
 You need Python 3 and Edge or Chrome (Windows). No extra packages.
@@ -49,7 +51,7 @@ You need Python 3 and Edge or Chrome (Windows). No extra packages.
 python kero.py
 ```
 
-A small window appears in the bottom-right corner, just above the taskbar, and stays on top of other windows. Close it to stop Kero. You can drag it by its title bar.
+A small window appears in the bottom-right corner, just above the taskbar, and stays on top of other windows. To stop Kero: hover and click **×**, right-click its taskbar button → *Close window*, double-click `StopKeroBuddy.bat`, or run `python kero.py --stop`.
 
 **Start automatically at login (Windows):**
 

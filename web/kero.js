@@ -769,6 +769,75 @@ canvas.addEventListener("pointerup", e => { if (e.button === 0) buttonDown = fal
 canvas.addEventListener("pointercancel", () => { buttonDown = false; });
 canvas.addEventListener("contextmenu", e => { e.preventDefault(); lastInteraction = millis(); toggleFocus(); });
 
+// Window controls (desktop widget): drag = move, corner handles or mouse wheel or +/- = resize,
+// x button or Esc = close, Home = back to the corner. Handles show while the mouse is over it.
+function windowCmd(cmd, extra) {
+  fetch("/window", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ cmd }, extra)),
+  }).catch(() => {});
+}
+let pressAt = null, lastWheel = 0;
+canvas.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  // remember where it was grabbed (real pixels from the window corner) for dragging
+  pressAt = [e.screenX, e.screenY, Math.round(e.clientX * devicePixelRatio), Math.round(e.clientY * devicePixelRatio)];
+});
+canvas.addEventListener("pointermove", e => {
+  if (!pressAt || Math.hypot(e.screenX - pressAt[0], e.screenY - pressAt[1]) < 5) return;
+  const [, , gx, gy] = pressAt;
+  pressAt = null;
+  buttonDown = false;
+  if (!isLongPressing) isTouching = false;   // a drag isn't a tap
+  windowCmd("drag", { gx, gy });
+});
+addEventListener("pointerup", () => { pressAt = null; });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  const now = Date.now();
+  if (now - lastWheel < 120) return;         // one step per notch, even on touchpads
+  lastWheel = now;
+  windowCmd(e.deltaY < 0 ? "grow" : "shrink");
+}, { passive: false });
+addEventListener("keydown", e => {
+  if (e.key === "Escape") windowCmd("close");
+  else if (e.key === "+" || e.key === "=") windowCmd("grow");
+  else if (e.key === "-") windowCmd("shrink");
+  else if (e.key === "Home") windowCmd("reset");
+});
+
+// hover controls: a close button (top right) and resize handles in the other corners
+(function windowControls() {
+  const css = document.createElement("style");
+  css.textContent = `
+    .wc { position: fixed; z-index: 2; opacity: 0; transition: opacity .15s; }
+    body:hover .wc { opacity: 1; }
+    #wc-close { top: 4px; right: 4px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px;
+      background: rgba(70,70,70,.95); color: #fff; font: 16px/20px sans-serif; cursor: pointer; }
+    #wc-close:hover { background: #c42b1c; }
+    .wc-grip { width: 18px; height: 18px; }
+    .wc-grip::after { content: ""; position: absolute; inset: 3px; border: 3px solid rgba(255,255,255,.9);
+      filter: drop-shadow(0 0 1px #000); }
+    .wc-tl { top: 0; left: 0; cursor: nwse-resize; }    .wc-tl::after { border-right: 0; border-bottom: 0; }
+    .wc-bl { bottom: 0; left: 0; cursor: nesw-resize; } .wc-bl::after { border-right: 0; border-top: 0; }
+    .wc-br { bottom: 0; right: 0; cursor: nwse-resize; } .wc-br::after { border-left: 0; border-top: 0; }`;
+  document.head.appendChild(css);
+  const close = document.createElement("button");
+  close.id = "wc-close"; close.className = "wc"; close.title = "Close"; close.textContent = "\u00d7";
+  close.addEventListener("click", () => windowCmd("close"));
+  document.body.appendChild(close);
+  for (const corner of ["tl", "bl", "br"]) {
+    const g = document.createElement("div");
+    g.className = `wc wc-grip wc-${corner}`; g.title = "Drag to resize";
+    g.addEventListener("pointerdown", e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      windowCmd("resize", { corner });
+    });
+    document.body.appendChild(g);
+  }
+})();
+
 function reportViewport() {
   fetch("/viewport", {
     method: "POST", headers: { "Content-Type": "application/json" },
