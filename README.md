@@ -41,7 +41,7 @@ An **info card** on top (slides to the next card every few seconds) and Kero's l
 
 **Controls:** click = hop (and dismiss an alert) · double click = next card · hold = pet it ♥ · **right click = start / stop the focus timer**
 
-**Window:** there's no title bar, just Kero's little screen. **Drag** it to move it. Hover over it to show a **×** close button (top right) and **corner handles** to drag for resizing. Scrolling over it (or `+` / `-`) also resizes, `Esc` closes, `Home` puts it back in the corner. It remembers where you put it.
+**Window:** there's no title bar, just Kero's little screen. **Drag** it to move it. Hover over it to show a **×** close button (top right) and **corner handles** (the other three corners). Drag a handle to resize: an outline shows the new size and it resizes when you let go, keeping the opposite corner in place. Scrolling over it (or `+` / `-`) resizes in small steps, `Esc` closes (click it first), `Home` puts it back in the corner at the default size. It remembers where you put it and how big.
 
 ## Run it
 

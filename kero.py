@@ -617,25 +617,46 @@ def run_window_windows(cfg):
         anchor = ("r" if r.left + r.right > work.left + work.right else "") + \
                  ("b" if r.top + r.bottom > work.top + work.bottom else "")
         apply_geometry(anchor)            # grow away from the nearest screen edges
+        settle(0.4)
         save()
+
+    # Resizing shows an outline and resizes the page once, on release. Resizing Edge live
+    # makes it jitter: it always redraws a moment after each size change.
+    user32.SetLayeredWindowAttributes.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_ubyte, wintypes.DWORD]
+    ctypes.windll.gdi32.CreateSolidBrush.restype = wintypes.HBRUSH
+    ghost_proc = WNDPROC(lambda h, m, w, l: user32.DefWindowProcW(h, m, w, l))
+    ghost_wc = WNDCLASSW(0, ghost_proc, 0, 0, inst, None, None,
+                         ctypes.windll.gdi32.CreateSolidBrush(0xF0C878),   # light blue (BGR)
+                         None, TITLE + "Outline")
+    user32.RegisterClassW(ctypes.byref(ghost_wc))
 
     def resize_drag(corner):
         """Drag a corner handle: the opposite corner stays put, the shape stays 2:1."""
         anchor = ("r" if "l" in corner else "") + ("b" if "t" in corner else "")
         r = rect(host)
-        k = (user32.GetDpiForWindow(host) or 96) / 96
-        pt = wintypes.POINT()
+        dpi = user32.GetDpiForWindow(host) or 96
+        k = dpi / 96
+        # LAYERED | TRANSPARENT (clicks pass through) | TOPMOST | TOOLWINDOW | NOACTIVATE
+        ghost = user32.CreateWindowExW(0x80000 | 0x20 | 0x8 | 0x80 | 0x08000000, TITLE + "Outline", None,
+                                       WS_POPUP, 0, 0, 1, 1, None, None, inst, None)
+        user32.SetLayeredWindowAttributes(ghost, 0, 90, 0x2)               # LWA_ALPHA
+        scale, pt = geo["scale"], wintypes.POINT()
         while user32.GetAsyncKeyState(0x01) & 0x8000:                  # VK_LBUTTON
             user32.GetCursorPos(ctypes.byref(pt))
             w = (r.right - pt.x) if "l" in corner else (pt.x - r.left)
             h = (r.bottom - pt.y) if "t" in corner else (pt.y - r.top)
             scale = min(10.0, max(1.0, round(max(w / (128 * k), h / (64 * k)), 1)))
-            if scale != geo["scale"]:
-                geo["scale"] = scale
-                apply_geometry(anchor)
-                settle()                  # let Edge catch up before the next step (no wobble)
+            gw, gh = size_for(scale, dpi)
+            gx = r.right - gw if "r" in anchor else r.left
+            gy = r.bottom - gh if "b" in anchor else r.top
+            user32.SetWindowPos(ghost, HWND_TOPMOST, gx, gy, gw, gh, SWP_SHOWWINDOW | SWP_NOACTIVATE)
             pump()
-            time.sleep(0.016)
+            time.sleep(0.01)
+        if scale != geo["scale"]:
+            geo["scale"] = scale
+            apply_geometry(anchor)
+            settle(0.4)
+        user32.DestroyWindow(ghost)
         fit()
         save()
 
@@ -662,10 +683,12 @@ def run_window_windows(cfg):
             drag(req)
         elif cmd == "resize":
             resize_drag(str(req.get("corner", "tl")))
-        elif cmd == "grow":
-            resize(1)
-        elif cmd == "shrink":
-            resize(-1)
+        elif cmd in ("grow", "shrink"):
+            try:
+                steps = max(1, min(20, int(req.get("steps", 1))))
+            except (TypeError, ValueError):
+                steps = 1
+            resize(steps if cmd == "grow" else -steps)
         elif cmd == "reset":
             geo.update(scale=float(cfg["scale"]), x=None, y=None)
             apply_geometry()

@@ -777,7 +777,7 @@ function windowCmd(cmd, extra) {
     body: JSON.stringify(Object.assign({ cmd }, extra)),
   }).catch(() => {});
 }
-let pressAt = null, lastWheel = 0;
+let pressAt = null, lastWheel = 0, wheelSteps = 0, wheelTimer = 0;
 canvas.addEventListener("pointerdown", e => {
   if (e.button !== 0) return;
   // remember where it was grabbed (real pixels from the window corner) for dragging
@@ -797,7 +797,13 @@ canvas.addEventListener("wheel", e => {
   const now = Date.now();
   if (now - lastWheel < 120) return;         // one step per notch, even on touchpads
   lastWheel = now;
-  windowCmd(e.deltaY < 0 ? "grow" : "shrink");
+  // add up the notches and resize once when scrolling stops (resizing step by step jitters)
+  wheelSteps += e.deltaY < 0 ? 1 : -1;
+  clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => {
+    if (wheelSteps) windowCmd(wheelSteps > 0 ? "grow" : "shrink", { steps: Math.abs(wheelSteps) });
+    wheelSteps = 0;
+  }, 250);
 }, { passive: false });
 addEventListener("keydown", e => {
   if (e.key === "Escape") windowCmd("close");
